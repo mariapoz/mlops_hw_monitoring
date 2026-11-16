@@ -1,0 +1,6 @@
+services:
+  grafana:
+    env_file:
+      - .env
+    volumes:
+      - ./grafana/homework-dashboards:/etc/grafana/homework-dashboards:ro

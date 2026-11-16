@@ -1,190 +1,127 @@
-# Антифрод: поток транзакций, скоринг и переобучение
+# Мониторинг потокового антифрода
 
-Учебный проект обнаружения мошеннических транзакций. Kafka несёт непрерывный поток событий, CatBoost скорит их текущей моделью, а Airflow по расписанию дописывает размеченные месяцы и переобучает модель. Prometheus и Grafana показывают скорость обработки, распределение скоров и смену версии модели.
+Домашняя работа на основе [репозитория семинара](https://github.com/NikitaMalykhin/mlops_realtime_fraud_detector_monitoring). Исходный README семинара сохранён отдельно как README_SEMINAR.md.
 
-Датасет можно найти [здесь](https://www.kaggle.com/competitions/teta-ml-1-2025/data). В этом занятии используется файл `train.csv` из каталога практики занятия 07. Путь задаётся переменной `TRAIN_DATA_CSV`.
+## Поток данных
 
----
+Симулятор читает train.csv и отправляет транзакции в Kafka (`transactions`). Сервис fraud_detector выполняет предобработку и прогноз CatBoost, затем отправляет результат в Kafka (`scoring`). Сервис scoring_writer сохраняет результаты в PostgreSQL (`scores`). Prometheus собирает метрики, Grafana отображает дашборды и вычисляет алерты. Airflow запускает поставку размеченных данных и переобучение; скоринг подхватывает новые версии из общего model_registry без перезапуска процесса.
 
-## Архитектура
+## Собственные изменения
 
-```mermaid
-flowchart LR
-  csv[train.csv] --> loader[data_loader]
-  csv --> simulator[transaction_simulator]
-  loader --> showcase[labeled_transactions]
-  etlDag[supply_labeled_batch] --> showcase
-  showcase --> retrainDag[retrain_catboost]
-  retrainDag --> models[model_registry]
-  simulator --> transactions[Kafka transactions]
-  transactions --> scorer[fraud_detector]
-  models --> scorer
-  scorer --> scoring[Kafka scoring]
-  scoring --> writer[scoring_writer]
-  writer --> scores[scores]
-  scorer -->|metrics| prometheus[Prometheus]
-  writer -->|metrics| prometheus
-  nodeExporter[node_exporter] --> prometheus
-  prometheus --> grafana[Grafana]
-```
+- Метрика `transaction_processing_errors_total`: счётчик исключений в обработке сообщения скорингом. Нужен для обнаружения ошибок, которые не видны по одной только скорости обработки. Не учитывает все возможные ошибки доставки Kafka.
+- Четыре дашборда в папке Grafana «Домашняя работа», JSON в `grafana/homework-dashboards`.
+- Автоматическая загрузка дашбордов, источника PostgreSQL и двух алертов из provisioning.
+- Передача `us_state`, `merch`, `cat_id`, `amount` вместе с результатом модели и сохранение в PostgreSQL. Миграция добавляет nullable-поля; старые строки не удаляются и не заполняются искусственными значениями.
+- Фильтры штата и продавца, плотность оценок, результаты по версиям, аналитика категорий и суммы подозрительных операций.
+- Конфигурация Prometheus: метки component для сервисов, отдельный timeout, мониторинг самого Prometheus. Job names сохранены для запросов дашбордов.
+- Настройки запуска на macOS Apple Silicon.
 
-| Сервис | Описание |
-|--------|----------|
-| **Kafka** | Шина сообщений между симулятором потока, скорингом и записью результатов |
-| **Zookeeper** | Управление кластером Kafka |
-| **Kafka UI** | Просмотр топиков `transactions` и `scoring` |
-| **transaction_simulator** | Бесконечно шлёт в `transactions` случайные строки CSV. У каждой новый `transaction_id` и `transaction_time`, равный текущему моменту, формат `YYYY-MM-DD HH:MM` |
-| **fraud_detector** | Препроцессинг и инференс CatBoost. Перед каждым сообщением читает `/models/latest.txt` и подхватывает `my_catboost_<версия>.cbm` без перезапуска |
-| **scoring_writer** | Читает топик `scoring` и пишет `score`, `fraud_flag` и `model_version` в PostgreSQL |
-| **PostgreSQL** | Витрина `labeled_transactions`, состояние окна `training_state` и таблица `scores` |
-| **data_loader** | При старте один раз загружает весь CSV в витрину и собирает исходное окно обучения: январь–март 2019 |
-| **airflow** | Два DAG каждые 5 минут: поставка нового размеченного месяца и переобучение CatBoost |
-| **Prometheus** | Собирает метрики `fraud_detector` (`:8000`), `scoring_writer` (`:8001`) и Node Exporter раз в секунду |
-| **Grafana** | Дашборды скоринга, записи в БД и системных метрик. Смена версии модели отмечена интервалом около 30 секунд с именем новой версии |
-| **Node Exporter** | Системные метрики хоста контейнеров: CPU, память, сеть, диск |
+## Запуск на macOS Apple Silicon
 
-Общий том `model_registry` смонтирован в Airflow как `/opt/airflow/models` и в `fraud_detector` как `/models`. Логика задач вынесена в `pipeline/`. Файлы в `dags/` только связывают задачи.
+Нужны Docker Desktop с запущенным движком, Docker Compose с поддержкой `!reset`, Git и исходный train.csv. Python 3 нужен только для вспомогательных скриптов. Готовые JSON уже включены в репозиторий, генерировать их повторно не требуется.
 
----
-
-## Структура проекта
-
-```
-.
-├── fraud_detector/           # Онлайн-скоринг
-├── transaction_simulator/    # Непрерывная поставка транзакций в Kafka
-├── scoring_writer/           # Запись скоров в PostgreSQL
-├── data_loader/              # Первичная загрузка размеченной витрины
-├── dags/
-│   ├── retrain_catboost.py   # DAG переобучения
-│   └── supply_labeled_batch.py
-├── pipeline/
-│   ├── db.py                 # Подключение к витрине и training_state
-│   ├── retrain/              # Функции задач переобучения
-│   └── supply/               # Функции задач поставки месяца
-├── airflow/                  # Образ Airflow с CatBoost
-├── prometheus/prometheus.yml # Источники метрик
-├── grafana/                  # Datasource, provisioning и дашборды
-├── docker-compose.yaml
-├── .env.example
-└── README.md
-```
-
----
-
-## Что происходит после запуска
-
-1. `data_loader` копирует `TRAIN_DATA_CSV` в `labeled_transactions` и сохраняет окно января–марта 2019. Повторный старт без `down -v` витрину не перезаливает.
-2. `transaction_simulator` каждые 0.1 секунды отправляет в Kafka случайную транзакцию с текущим временем.
-3. `fraud_detector` скорит поток моделью из общего каталога. До первого переобучения версия — `initial`: в каталог копируется модель из образа.
-4. `scoring_writer` складывает результат в `scores`, включая `model_version`.
-5. DAG `supply_labeled_batch` каждые 5 минут берёт из витрины 100 тысяч случайных строк, переносит их время в следующий календарный месяц и дописывает батч. Наблюдения старше трёх лет относительно самого нового месяца удаляются.
-6. DAG `retrain_catboost` каждые 5 минут забирает следующий месяц витрины, начиная с апреля 2019, сдвигает трёхмесячное окно, учит CatBoost и публикует `my_catboost_<timestamp>.cbm`.
-
-Переобучение и поставка идут по разным указателям месяца. `retrain_catboost` читает исторические месяцы с апреля 2019. `supply_labeled_batch` каждый раз создаёт месяц после максимальной даты витрины, первый такой месяц — апрель 2020. Окно обучения ещё долго не доходит до этих батчей, и очистка трёх лет его не затрагивает.
-
-Оба DAG можно запустить вручную в Airflow, не дожидаясь расписания. Если очередного месяца в витрине ещё нет, задачи переобучения помечаются как skipped.
-
----
-
-## Технологии
-
-- **Python 3.11**
-- **ML**: CatBoost, pandas, numpy
-- **Kafka**: потоковая обработка данных
-- **PostgreSQL**: витрина размеченных данных и результаты скоринга
-- **Airflow 2.10**: поставка месячных батчей и переобучение модели
-- **Prometheus / Grafana**: сбор и визуализация метрик скоринга и хоста
-- **Docker / Docker Compose**: оркестрация микросервисов
-
----
-
-## Как запустить проект
-
-### 1. Клонируйте репозиторий
-
-```bash
-git clone https://github.com/NikitaMalykhin/mlops_realtime_fraud_detector_monitoring.git
-cd mlops_realtime_fraud_detector_monitoring
-```
-
-### 2. Создайте `.env` файл
+Склонируйте этот репозиторий и перейдите в его корень. Затем:
 
 ```bash
 cp .env.example .env
 ```
 
-В `TRAIN_DATA_CSV` укажите путь к размеченному `train.csv` на вашей машине.
+В `.env` укажите абсолютный путь к существующему CSV:
 
-### 3. Запустите контейнеры
+```dotenv
+TRAIN_DATA_CSV="/Users/your-name/clickhouse-study/train.csv"
+```
+
+Сохраните остальные настройки из `.env.example` для локальной учебной установки. `.env` и CSV исключены из Git. Столбцы CSV должны соответствовать исходному датасету семинара, включая transaction_time, merch, cat_id, amount, us_state и target.
 
 ```bash
-docker compose up --build
+docker compose -f docker-compose.yaml -f compose.mac.yaml -f compose.monitoring.yaml config --quiet
+docker compose -f docker-compose.yaml -f compose.mac.yaml -f compose.monitoring.yaml up -d --build
+docker compose -f docker-compose.yaml -f compose.mac.yaml -f compose.monitoring.yaml ps -a
 ```
 
-Нужны [Docker](https://docs.docker.com/engine/install/) и Docker Compose. Первый запуск скачивает образы и загружает витрину, это занимает несколько минут.
-
-## Доступные сервисы
-
-| Сервис | URL |
-|--------|-----|
-| **Kafka UI** | http://localhost:8080 |
-| **Airflow** | http://localhost:8081 (`admin` / `admin`) |
-| **PostgreSQL** | `localhost:5432`, база `fraud_db` |
-| **Prometheus** | http://localhost:9090 |
-| **Grafana** | http://localhost:3000 (`admin` / `admin`) |
-
-При первом входе Grafana предлагает сменить пароль. Кнопка Skip оставляет `admin` / `admin`.
-
-Пользователь и пароль Postgres задаются в `.env` (`fraud_user` / `fraud_pass` в шаблоне).
-
-Посмотреть витрины из контейнера:
+`data_loader` и `kafka-setup` завершаются с кодом 0: это одноразовые задачи. Первичная сборка и загрузка данных занимают время. Если CLI Docker не найден:
 
 ```bash
-docker compose exec postgres psql -U fraud_user -d fraud_db
+export PATH="$HOME/.docker/bin:/Applications/Docker.app/Contents/Resources/bin:$PATH"
 ```
 
----
-
-## Таблицы PostgreSQL
-
-Таблица `scores`:
-
-| Поле | Тип | Описание |
-|------|-----|----------|
-| id | SERIAL | Уникальный ID |
-| transaction_id | TEXT | Идентификатор транзакции |
-| score | FLOAT | Вероятность мошенничества, порог 0.5 |
-| fraud_flag | INT | 1, если score больше 0.5, иначе 0 |
-| model_version | TEXT | Версия CatBoost, которая посчитала скор |
-| created_at | TIMESTAMP | Время записи |
-
-`labeled_transactions` — витрина размеченных транзакций. `training_state` хранит границы трёхмесячного окна обучения и месяц следующего батча.
-
-Последние скоры:
-
-```sql
-SELECT transaction_id, score, fraud_flag, model_version, created_at
-FROM scores
-ORDER BY created_at DESC
-LIMIT 20;
-```
-
-Модели, которые опубликовал DAG:
+Для следующих команд можно определить функцию в текущем терминале:
 
 ```bash
-docker compose exec airflow ls -la /opt/airflow/models
+dc() { docker compose -f docker-compose.yaml -f compose.mac.yaml -f compose.monitoring.yaml "$@"; }
 ```
 
----
+Интерфейсы: Grafana http://localhost:3000 (admin/admin при первом запуске), Prometheus http://localhost:9090, Kafka UI http://localhost:8080, Airflow http://localhost:8081. Конфигурация предназначена для локального учебного использования.
 
-## Как смотреть демонстрацию
+В Grafana откройте Dashboards → Домашняя работа. Для проверки PostgreSQL: Connections → Data sources → PostgreSQL → Test. Тип PostgreSQL-плагина в используемой Grafana: `grafana-postgresql-datasource`.
 
-1. В Kafka UI топик `transactions` пополняется каждые 0.1 секунды, топик `scoring` — ответами модели.
-2. В Airflow откройте `supply_labeled_batch` и `retrain_catboost`. Кнопка Trigger запускает прогон сразу.
-3. После публикации модели новые сообщения в `scores` получают свежий `model_version`.
-4. В Grafana откройте Fraud Detection Dashboard и Scoring Dashboard. На графиках скоров смена модели видна как отметка примерно в 30 секунд с подписью `model_version`. Node Metrics показывает CPU, память, сеть и диск.
+## Метрики и дашборды
 
-### Очистка
+Основные сервисы опрашиваются раз в секунду. Grafana обновляет технические дашборды раз в 5 секунд, бизнес-аналитику раз в 30 секунд. Правила Grafana вычисляются раз в 10 секунд.
 
-`docker compose down -v` удаляет контейнеры вместе с витриной, окном обучения, реестром моделей, состоянием Airflow и томами Prometheus и Grafana. Следующий запуск снова загрузит CSV.
+- **ДЗ — Скоринг:** исключения/с, транзакции/с, накопительная доля подозрительных с запуска процесса, среднее время обработки сообщения, распределение оценок, доступность endpoint метрик. Красная аннотация показывает новую версию около 30 секунд после переключения.
+- **ДЗ — Запись в БД:** скорость записи, среднее время записи, счётчик сохранённых результатов с запуска writer, подозрительные записи/с, распределение сохранённых оценок, доля подозрительных за минуту.
+- **ДЗ — Ресурсы Docker:** CPU, память, сетевой трафик, чтение/запись дисковых устройств, доступность node-exporter.
+- **ДЗ — Бизнес-аналитика:** PostgreSQL, фильтры `us_state` и `merch`, количество и доля подозрительных по версиям, скорость сохранения, плотность оценок, доля подозрительных по категориям в последних 1000 строках, сумма подозрительных операций по категориям, размер выборки.
+
+На macOS CPU/память/диски относятся к видимой Linux-среде Docker Desktop, не к macOS. При текущем compose.mac.yaml сетевые метрики относятся к пространству сети контейнера node-exporter, не ко всему компьютеру.
+
+## Смысл аналитики
+
+`fraud_flag` — прогноз модели, не подтверждённое мошенничество. Сумма помеченных операций — объём для возможной проверки, не фактический ущерб. Валюта отдельно не задана: используются единицы исходного amount.
+
+Плотность оценок вычисляется как доля в интервале / 0.05. Поэтому высота может быть больше 1; сумма площадей столбцов равна 1 при непустой выборке.
+
+Скорость по PostgreSQL — число сохранённых результатов за минуту / 60. Время — created_at, а не исходное время транзакции. На границах периода минуты неполные. Минуты без записей не возвращаются SQL-запросом; линия может соединять редкие точки. После остановки writer возможен всплеск при обработке накопленной очереди.
+
+Панель «последние 1000» сначала выбирает последние 1000 строк всей таблицы по id, затем применяет фильтры и группирует по категории. Она не зависит от периода сверху. При узком фильтре No data означает отсутствие подходящих строк. Остальные панели учитывают выбранный период. Старые строки без штата/продавца исключаются из фильтруемой аналитики.
+
+## Алерты и проверка
+
+Файл: `grafana/provisioning/alerting/homework-alerts.json`. Проверка состояний — Alerting → Alert rules → fraud-homework. Внешняя доставка уведомлений не настраивалась.
+
+1. **Скоринг недоступен:** `up` скоринга равен 0 (либо серия отсутствует) более 1 минуты. Проверяется доступность /metrics, не корректность прогнозов.
+2. **Запись в БД остановилась при активном скоринге:** скорость записей за минуту равна 0 (либо серия отсутствует), скорость скоринга положительна и его /metrics доступен; условие сохраняется 1 минуту. Отсутствие метрик writer означает отсутствие подтверждения записи, а не доказанную неисправность PostgreSQL.
+
+Ошибки выполнения запросов и отсутствие данных от источника отображаются отдельными состояниями Error/NoData.
+
+Проверять по очереди, восстанавливая сервис после каждой проверки:
+
+```bash
+dc stop fraud_detector
+# Через ~2 минуты: первое правило Firing. Сохранить скриншот.
+dc start fraud_detector
+# Дождаться Normal.
+
+dc stop scoring_writer
+# Через 2–3 минуты: второе правило Firing, первое Normal.
+dc start scoring_writer
+# Дождаться возврата обоих правил в Normal.
+```
+
+На рабочей установке проверены оба перехода Firing → Normal, автоматическая смена версий и аннотации, фильтры бизнес-дашборда и запись новых признаков. Скриншоты можно положить в `docs/screenshots/`.
+
+Дополнительные проверки:
+
+```bash
+dc exec postgres psql -U fraud_user -d fraud_db -c 'SELECT count(*), max(created_at) FROM scores;'
+dc exec postgres psql -U fraud_user -d fraud_db -c 'SELECT id, us_state, merch, cat_id, amount, score FROM scores ORDER BY id DESC LIMIT 5;'
+curl -fsS http://localhost:8000/metrics | grep '^model_version_updates_total'
+curl -fsS http://localhost:8000/metrics | grep transaction_processing_errors
+```
+
+Для наблюдения нескольких моделей расширьте период бизнес-дашборда. Наличие одной версии за последний час само по себе не ошибка: проверьте расписание и журналы Airflow при необходимости.
+
+## Файлы и обслуживание
+
+Исходники скоринга: `fraud_detector/app/app.py`; writer: `scoring_writer/app.py`. Изменения дашбордов сохраняйте в JSON: provisioning восстанавливает содержимое из файлов. После изменения provisioning источников или алертов выполните `dc restart grafana`; JSON дашбордов перечитывается автоматически.
+
+Вспомогательные скрипты в scripts использовались при настройке. Для запуска готового проекта их выполнять не нужно. Повторная генерация дашбордов может заменить ручные исправления JSON.
+
+```bash
+dc stop                  # остановить, сохранив данные
+dc start                 # возобновить существующие контейнеры
+```
+
+Данные PostgreSQL, Kafka и моделей не включаются в Git. Удаление volumes удаляет соответствующее состояние. Образы latest унаследованы от семинара; после обновления образов возможны изменения интерфейса и совместимости. Полный запуск из чистого окружения требует отдельной проверки; тесты на работающей установке не заменяют её.

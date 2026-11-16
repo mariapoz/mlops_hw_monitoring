@@ -1,0 +1,16 @@
+services:
+  zookeeper:
+    platform: linux/amd64
+
+  kafka:
+    platform: linux/amd64
+
+  kafka-setup:
+    platform: linux/amd64
+
+  node-exporter:
+    volumes: !reset []
+    pid: host
+    command:
+      - '--path.procfs=/proc'
+      - '--path.sysfs=/sys'

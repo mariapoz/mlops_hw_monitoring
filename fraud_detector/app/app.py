@@ -54,6 +54,12 @@ MODEL_VERSION_UPDATES = Counter(
 )
 
 
+PROCESSING_ERRORS = Counter(
+    'transaction_processing_errors_total',
+    'Number of transaction processing attempts that raised an exception',
+)
+
+
 class ProcessingService:
     def __init__(self):
         self.consumer_config = {
@@ -112,6 +118,9 @@ class ProcessingService:
             # Добавляем ID и версию модели, которая отскорила запрос
             submission['transaction_id'] = transaction_id
             submission['model_version'] = model_version
+            # Original input fields for filtered business analytics.
+            for field in ('us_state', 'merch', 'cat_id', 'amount'):
+                submission[field] = data['data'].get(field)
 
             # Отправка результата в топик scoring
             self.producer.produce(
@@ -121,6 +130,7 @@ class ProcessingService:
             self.producer.flush()
             return True
         except Exception as e:
+            PROCESSING_ERRORS.inc()
             logger.exception(f"Error processing message: {e}")
             return False
 

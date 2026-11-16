@@ -50,6 +50,11 @@ def create_table(conn):
         """)
         cur.execute("""
             ALTER TABLE scores ADD COLUMN IF NOT EXISTS model_version TEXT;
+            ALTER TABLE scores ADD COLUMN IF NOT EXISTS us_state TEXT;
+            ALTER TABLE scores ADD COLUMN IF NOT EXISTS merch TEXT;
+            ALTER TABLE scores ADD COLUMN IF NOT EXISTS cat_id TEXT;
+            ALTER TABLE scores ADD COLUMN IF NOT EXISTS amount DOUBLE PRECISION;
+            CREATE INDEX IF NOT EXISTS scores_created_at_idx ON scores (created_at);
         """)
         conn.commit()
         logger.info("Таблица 'scores' проверена или создана.")
@@ -59,13 +64,20 @@ def create_table(conn):
 def insert_score(conn, data):
     with conn.cursor() as cur:
         cur.execute("""
-            INSERT INTO scores (transaction_id, score, fraud_flag, model_version)
-            VALUES (%s, %s, %s, %s);
+            INSERT INTO scores (
+                transaction_id, score, fraud_flag, model_version,
+                us_state, merch, cat_id, amount
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s);
         """, (
             data["transaction_id"],
             data["score"],
             data["fraud_flag"],
             data.get("model_version"),
+            data.get("us_state"),
+            data.get("merch"),
+            data.get("cat_id"),
+            data.get("amount"),
         ))
         conn.commit()
 
@@ -126,6 +138,7 @@ def run_consumer():
             except json.JSONDecodeError as je:
                 logger.exception(f"Ошибка декодирования JSON: {je}")
             except Exception as e:
+                conn.rollback()
                 logger.exception(f"Ошибка обработки сообщения: {e}")
 
     except KeyboardInterrupt:

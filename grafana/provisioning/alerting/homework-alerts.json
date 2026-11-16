@@ -1,0 +1,135 @@
+{
+  "apiVersion": 1,
+  "groups": [
+    {
+      "orgId": 1,
+      "name": "fraud-homework",
+      "folder": "Домашняя работа",
+      "interval": "10s",
+      "rules": [
+        {
+          "uid": "hw-scorer-unavailable",
+          "title": "Скоринг недоступен",
+          "condition": "B",
+          "for": "1m",
+          "noDataState": "NoData",
+          "execErrState": "Error",
+          "isPaused": false,
+          "labels": {
+            "project": "fraud-homework",
+            "severity": "warning"
+          },
+          "annotations": {
+            "summary": "Скоринг недоступен",
+            "description": "Endpoint метрик скоринга недоступен более минуты. Проверить контейнер и его журнал."
+          },
+          "data": [
+            {
+              "refId": "A",
+              "queryType": "",
+              "relativeTimeRange": {
+                "from": 120,
+                "to": 0
+              },
+              "datasourceUid": "PBFA97CFB590B2093",
+              "model": {
+                "refId": "A",
+                "datasource": {
+                  "type": "prometheus",
+                  "uid": "PBFA97CFB590B2093"
+                },
+                "editorMode": "code",
+                "expr": "1 - (min(up{job=\"fraud_detector\"}) or vector(0))",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200
+              }
+            },
+            {
+              "refId": "B",
+              "queryType": "",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                },
+                "type": "math",
+                "expression": "$A > 0",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200
+              }
+            }
+          ]
+        },
+        {
+          "uid": "hw-writer-stalled",
+          "title": "Запись в БД остановилась при активном скоринге",
+          "condition": "B",
+          "for": "1m",
+          "noDataState": "NoData",
+          "execErrState": "Error",
+          "isPaused": false,
+          "labels": {
+            "project": "fraud-homework",
+            "severity": "warning"
+          },
+          "annotations": {
+            "summary": "Запись в БД остановилась при активном скоринге",
+            "description": "Нет подтверждённых записей за окно 1 минута при доступном и активном скоринге; условие сохраняется ещё минуту. Отсутствие метрик writer также считается отсутствием подтверждения записей. Проверить writer, PostgreSQL и Kafka."
+          },
+          "data": [
+            {
+              "refId": "A",
+              "queryType": "",
+              "relativeTimeRange": {
+                "from": 120,
+                "to": 0
+              },
+              "datasourceUid": "PBFA97CFB590B2093",
+              "model": {
+                "refId": "A",
+                "datasource": {
+                  "type": "prometheus",
+                  "uid": "PBFA97CFB590B2093"
+                },
+                "editorMode": "code",
+                "expr": "((sum(rate(scorings_total[1m])) or vector(0)) == bool 0) * ((sum(rate(transactions_total[1m])) or vector(0)) > bool 0) * ((min(up{job=\"fraud_detector\"}) or vector(0)) == bool 1)",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200
+              }
+            },
+            {
+              "refId": "B",
+              "queryType": "",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                },
+                "type": "math",
+                "expression": "$A > 0",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
