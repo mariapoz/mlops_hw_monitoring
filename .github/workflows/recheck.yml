@@ -19,9 +19,12 @@ jobs:
         run: python3 tools/check.py
       - name: Check dashboard and dbt
         run: |
-          curl --retry 20 --retry-connrefused --retry-delay 3 -fsS http://127.0.0.1:3000/api/dashboards/uid/recheck > /dev/null
+          curl --retry 30 --retry-all-errors --retry-delay 2 --max-time 8 -fsS http://127.0.0.1:3000/api/dashboards/uid/recheck -o /tmp/dashboard.json
           for i in {1..30}; do
-            if docker compose exec -T db psql -U recheck -d recheck -tAc 'SELECT sum(requests)>0 FROM refunds_hourly' | grep -q t; then exit 0; fi
+            if docker compose exec -T db psql -U recheck -d recheck -tAc 'SELECT sum(requests)>0 FROM refunds_hourly' | grep -qx t; then
+              python3 tools/check_dashboard.py /tmp/dashboard.json
+              exit 0
+            fi
             sleep 3
           done
           exit 1
