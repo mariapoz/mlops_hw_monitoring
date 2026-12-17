@@ -1,0 +1,9 @@
+**
+!requirements.txt
+!app/
+!app/**
+!model/
+!model/**
+!ui/
+!ui/**
+**/__pycache__/

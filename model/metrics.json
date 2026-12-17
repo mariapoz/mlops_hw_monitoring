@@ -1,0 +1,14 @@
+{
+  "seed": 731,
+  "train": 12000,
+  "validation": 4000,
+  "test": 4000,
+  "positives": 235,
+  "threshold": 0.17785737770746327,
+  "flagged": 216,
+  "hits": 79,
+  "average_precision": 0.33454059834342503,
+  "baseline_ap": 0.05875,
+  "precision": 0.36574074074074076,
+  "recall": 0.33617021276595743
+}

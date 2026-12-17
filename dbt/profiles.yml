@@ -1,0 +1,12 @@
+recheck:
+  target: local
+  outputs:
+    local:
+      type: postgres
+      host: "{{ env_var('DB_HOST', 'db') }}"
+      port: 5432
+      user: recheck
+      password: "{{ env_var('DB_PASSWORD', 'demo') }}"
+      dbname: recheck
+      schema: public
+      threads: 1

@@ -1,0 +1,31 @@
+name: Recheck integration
+on:
+  push:
+    branches: [final-recheck]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Start stack
+        run: docker compose up -d --build --wait --wait-timeout 180
+      - name: Check scoring and feedback
+        run: python3 tools/check.py
+      - name: Check dashboard and dbt
+        run: |
+          curl --retry 20 --retry-connrefused --retry-delay 3 -fsS http://127.0.0.1:3000/api/dashboards/uid/recheck > /dev/null
+          for i in {1..30}; do
+            if docker compose exec -T db psql -U recheck -d recheck -tAc 'SELECT sum(requests)>0 FROM refunds_hourly' | grep -q t; then exit 0; fi
+            sleep 3
+          done
+          exit 1
+      - if: failure()
+        run: docker compose logs --tail 60
+      - if: always()
+        run: docker compose down -v

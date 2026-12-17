@@ -1,0 +1,342 @@
+{
+  "uid": "recheck",
+  "title": "Recheck · Контроль возвратов",
+  "timezone": "browser",
+  "refresh": "10s",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "schemaVersion": 39,
+  "version": 1,
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Заявки",
+      "description": "",
+      "datasource": {
+        "uid": "recheck-pg",
+        "type": "postgres"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "uid": "recheck-pg",
+            "type": "postgres"
+          },
+          "refId": "A",
+          "rawSql": "select count(*) as value from decisions where $__timeFilter(created_at)",
+          "rawQuery": true,
+          "format": "table"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "На проверку",
+      "description": "",
+      "datasource": {
+        "uid": "recheck-pg",
+        "type": "postgres"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "uid": "recheck-pg",
+            "type": "postgres"
+          },
+          "refId": "A",
+          "rawSql": "select count(*) filter(where review) as value from decisions where $__timeFilter(created_at)",
+          "rawQuery": true,
+          "format": "table"
+        }
+      ],
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Сумма на проверке, ₽",
+      "description": "",
+      "datasource": {
+        "uid": "recheck-pg",
+        "type": "postgres"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "uid": "recheck-pg",
+            "type": "postgres"
+          },
+          "refId": "A",
+          "rawSql": "select coalesce(sum(amount) filter(where review),0) as value from decisions where $__timeFilter(created_at)",
+          "rawQuery": true,
+          "format": "table"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Precision по размеченным",
+      "description": "",
+      "datasource": {
+        "uid": "recheck-pg",
+        "type": "postgres"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "uid": "recheck-pg",
+            "type": "postgres"
+          },
+          "refId": "A",
+          "rawSql": "select 100.0 * count(*) filter(where review and label=1) / nullif(count(*) filter(where review and label is not null),0) as value from decisions where $__timeFilter(created_at)",
+          "rawQuery": true,
+          "format": "table"
+        }
+      ],
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "—"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Заявки за час · витрина dbt",
+      "description": "",
+      "datasource": {
+        "uid": "recheck-pg",
+        "type": "postgres"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "uid": "recheck-pg",
+            "type": "postgres"
+          },
+          "refId": "A",
+          "rawSql": "select hour_utc as time, sum(requests)::float as \"Всего\",\n sum(flagged)::float as \"На проверку\" from refunds_hourly\n where $__timeFilter(hour_utc) group by 1 order by 1",
+          "rawQuery": true,
+          "format": "time_series"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 14,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 6,
+      "type": "barchart",
+      "title": "Распределение скоров",
+      "description": "",
+      "datasource": {
+        "uid": "recheck-pg",
+        "type": "postgres"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "uid": "recheck-pg",
+            "type": "postgres"
+          },
+          "refId": "A",
+          "rawSql": "select (b*10)::text||'–'||((b+1)*10)::text||'%' as \"Риск\", count(id) as \"Заявки\"\n from generate_series(0,9) b left join decisions on least(9,floor(score*10)::int)=b\n and $__timeFilter(created_at) group by b order by b",
+          "rawQuery": true,
+          "format": "table"
+        }
+      ],
+      "gridPos": {
+        "x": 14,
+        "y": 4,
+        "w": 10,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "Проверки по источникам",
+      "description": "",
+      "datasource": {
+        "uid": "recheck-pg",
+        "type": "postgres"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "uid": "recheck-pg",
+            "type": "postgres"
+          },
+          "refId": "A",
+          "rawSql": "select source as \"Источник\", count(*) as \"Всего\", count(*) filter(where review) as \"Флаги\",\n count(*) filter(where review and label=1) as \"Подтверждено\", count(*) filter(where label is null) as \"Без метки\"\n from decisions where $__timeFilter(created_at) group by 1",
+          "rawQuery": true,
+          "format": "table"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 14,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "Возраст витрины dbt",
+      "description": "",
+      "datasource": {
+        "uid": "recheck-pg",
+        "type": "postgres"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "uid": "recheck-pg",
+            "type": "postgres"
+          },
+          "refId": "A",
+          "rawSql": "select extract(epoch from now()-max(refreshed_at))::float as age from refunds_hourly",
+          "rawQuery": true,
+          "format": "table"
+        }
+      ],
+      "gridPos": {
+        "x": 14,
+        "y": 13,
+        "w": 10,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "—"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        }
+      }
+    }
+  ]
+}

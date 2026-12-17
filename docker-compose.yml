@@ -1,0 +1,70 @@
+name: recheck
+x-app: &app
+  build: .
+  restart: unless-stopped
+  environment:
+    DATABASE_URL: postgresql://recheck:demo@db:5432/recheck
+    REDIS_URL: redis://broker:6379
+    GRAFANA_PORT: ${GRAFANA_PORT:-3000}
+  depends_on:
+    db: {condition: service_healthy}
+    broker: {condition: service_healthy}
+  logging: &logs
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment: {POSTGRES_USER: recheck, POSTGRES_DB: recheck, POSTGRES_PASSWORD: demo}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U recheck -d recheck -h 127.0.0.1"]
+      interval: 3s
+      timeout: 4s
+      retries: 30
+    restart: unless-stopped
+  broker:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    volumes: [streams:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 4s
+      retries: 30
+    restart: unless-stopped
+  worker:
+    <<: *app
+    command: ["python", "-m", "app.worker"]
+  api:
+    <<: *app
+    ports: ["127.0.0.1:${APP_PORT:-8080}:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=5)"]
+      interval: 5s
+      timeout: 8s
+      retries: 30
+  etl:
+    build: ./dbt
+    restart: unless-stopped
+    depends_on:
+      api: {condition: service_healthy}
+    logging: *logs
+  grafana:
+    image: grafana/grafana:11.6.1
+    restart: unless-stopped
+    depends_on:
+      api: {condition: service_healthy}
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3000}:3000"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/boards/recheck.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/boards:/etc/grafana/boards:ro
+volumes:
+  pgdata:
+  streams:

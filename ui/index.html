@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recheck · Контроль возвратов</title>
+  <link rel="stylesheet" href="/ui/style.css"><script defer src="/ui/app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+  <a class="brand" href="/"><span class="logo">↩︎</span>Recheck</a>
+  <nav><span id="status">Подключение…</span><a href="/docs" target="_blank">API ↗︎</a><a id="grafana" href="http://localhost:3000" target="_blank">Grafana ↗︎</a></nav>
+</div></header>
+<main class="wrap">
+  <div class="top">
+    <div><h1>Контроль возвратов</h1><p>Учебная среда · Синтетические данные</p></div>
+    <button class="secondary" id="simulate">＋ 12 демозаявок</button>
+  </div>
+  <div role="alert" id="error" hidden></div>
+  <div class="layout">
+    <section class="analytics">
+      <div class="filters">
+        <select id="period" aria-label="Период"><option value="24h">За 24 часа</option><option value="7d">За 7 дней</option><option value="all">За всё время</option></select>
+        <select id="scope" aria-label="Источник"><option value="all">Все источники</option><option value="manual">Оператор</option><option value="demo">Демо</option></select>
+        <select id="route" aria-label="Решение"><option value="all">Все заявки</option><option value="review">На проверку</option><option value="pass">Обычные</option><option value="open">Без метки</option></select>
+      </div>
+      <div class="metrics">
+        <div><label>Всего заявок</label><b id="total">—</b></div>
+        <div><label>На проверку</label><b id="flagged">—</b></div>
+        <div><label>Сумма на проверке</label><b id="exposure">—</b></div>
+        <div><label>Точность флагов</label><b id="precision">—</b></div>
+      </div>
+      <section class="panel distribution">
+        <div class="line"><h2>Распределение риска</h2><small id="threshold"></small></div>
+        <div id="chart" aria-label="Количество заявок по интервалам скора"></div>
+        <div class="legend"><span>Обычные</span><span>На проверку</span></div>
+      </section>
+      <section class="panel records">
+        <div class="line"><h2>История заявок</h2><small id="unlabelled"></small></div>
+        <div class="scroll"><table>
+          <thead><tr><th>Время</th><th>Источник</th><th>Сумма</th><th>Риск</th><th>Маршрут</th><th>Вердикт</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table></div>
+        <div class="pager"><button id="prev" aria-label="Предыдущая страница">←</button><small id="page"></small><button id="next" aria-label="Следующая страница">→</button></div>
+      </section>
+    </section>
+    <aside>
+      <section class="panel order">
+        <h2>Новая заявка</h2>
+        <div class="presets"><button id="normal">Обычный пример</button><button id="risky">Рискованный</button></div>
+        <form id="form">
+          <label>Сумма возврата, ₽<input name="amount" type="number" min="1" max="500000" required></label>
+          <div class="pair">
+            <label>Заказы за 90 дн.<input name="orders" type="number" min="0" max="500" required></label>
+            <label>Из них возвраты<input name="returns" type="number" min="0" max="500" required></label>
+          </div>
+          <label>Возраст аккаунта, дней<input name="age" type="number" min="0" max="10000" required></label>
+          <label>Дней после доставки<input name="delay" type="number" min="0" max="365" required></label>
+          <label>Профили на устройстве за 30 дней<input name="accounts" type="number" min="1" max="100" required></label>
+          <label class="check"><input name="changed" type="checkbox"> Реквизиты для выплаты изменились</label>
+          <button class="primary" id="submit">Оценить риск →</button>
+        </form>
+        <div id="result" aria-live="polite"></div>
+      </section>
+    </aside>
+  </div>
+</main>
+<dialog id="detail"><div class="line"><h2>Карточка заявки</h2><button id="close" aria-label="Закрыть">×</button></div><div id="card"></div>
+  <div id="actions"><button id="ok">Всё в порядке</button><button id="fraud">Подтвердить фрод</button></div>
+</dialog>
+</body></html>

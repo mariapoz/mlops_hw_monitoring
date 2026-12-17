@@ -1,15 +1,17 @@
 apiVersion: 1
 datasources:
-  - name: PostgreSQL
-    uid: homework-postgres
-    type: grafana-postgresql-datasource
+  - name: Recheck
+    uid: recheck-pg
+    type: postgres
     access: proxy
-    url: postgres:5432
-    user: $POSTGRES_USER
+    url: db:5432
+    user: reports
     secureJsonData:
-      password: $POSTGRES_PASSWORD
+      password: viewer_demo
     jsonData:
-      database: $POSTGRES_DB
+      database: recheck
       sslmode: disable
-      postgresVersion: 1500
+      postgresVersion: 1600
       timescaledb: false
+    isDefault: true
+    editable: false

@@ -1,6 +1,7 @@
-.venv
-.env
-*.DS_Store
-*.csv
+.venv/
 __pycache__/
-*.py[cod]
+.pytest_cache/
+dbt/target/
+dbt/logs/
+dbt/.user.yml
+.env
