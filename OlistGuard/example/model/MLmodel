@@ -1,0 +1,46 @@
+artifact_path: mlflow-artifacts:/1/models/m-2210031e01334bdd9223366bbc5927cf/artifacts
+flavors:
+  python_function:
+    artifacts:
+      catboost_model:
+        path: artifacts/fraud.cbm
+        uri: artifacts/fraud.cbm
+    cloudpickle_version: 3.1.3
+    code: code
+    env:
+      conda: conda.yaml
+      virtualenv: python_env.yaml
+    loader_module: mlflow.pyfunc.model
+    python_model: python_model.pkl
+    python_version: 3.11.18
+    streamable: false
+is_signature_from_type_hint: false
+mlflow_version: 3.15.1
+model_id: m-2210031e01334bdd9223366bbc5927cf
+model_size_bytes: 188142
+model_uuid: m-2210031e01334bdd9223366bbc5927cf
+prompts: null
+run_id: 535c1ab3301e465183799943945b60f1
+saved_input_example_info:
+  artifact_path: input_example.json
+  pandas_orient: split
+  serving_input_path: serving_input_example.json
+  type: dataframe
+signature:
+  inputs: '[{"type": "double", "name": "total_items_count", "required": true}, {"type":
+    "double", "name": "total_products_price", "required": true}, {"type": "double",
+    "name": "total_freight_value", "required": true}, {"type": "double", "name": "freight_ratio",
+    "required": true}, {"type": "double", "name": "total_payment_value", "required":
+    true}, {"type": "double", "name": "max_installments", "required": true}, {"type":
+    "double", "name": "payment_sequential_count", "required": true}, {"type": "double",
+    "name": "has_credit_card", "required": true}, {"type": "double", "name": "has_voucher",
+    "required": true}, {"type": "double", "name": "has_boleto", "required": true},
+    {"type": "double", "name": "order_hour", "required": true}, {"type": "double",
+    "name": "order_dayofweek", "required": true}, {"type": "double", "name": "prior_orders_last_7d",
+    "required": true}, {"type": "double", "name": "avg_payment_value", "required":
+    true}, {"type": "double", "name": "max_installments_hist", "required": true},
+    {"type": "double", "name": "credit_card_ratio", "required": true}]'
+  outputs: '[{"type": "tensor", "tensor-spec": {"dtype": "float64", "shape": [-1]}}]'
+  params: null
+type_hint_from_example: false
+utc_time_created: '2026-12-17 17:47:19.137424'

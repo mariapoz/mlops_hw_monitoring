@@ -1,0 +1,64 @@
+{
+  "source": "demo",
+  "train_rows": 2196,
+  "test_rows": 804,
+  "test_positives": 27,
+  "run_id": "535c1ab3301e465183799943945b60f1",
+  "model": "OlistGuard_FraudClassifier",
+  "champion_version": "1",
+  "trials": [
+    {
+      "name": "trial_0",
+      "params": {
+        "depth": "5",
+        "learning_rate": "0.17254716573280354",
+        "l2_leaf_reg": "7.587945476302646"
+      },
+      "val_pr_auc": 0.11079910047499548,
+      "folds": [
+        0.15149568543825717,
+        0.05780614490932539,
+        0.12309547107740387
+      ]
+    },
+    {
+      "name": "trial_1",
+      "params": {
+        "depth": "6",
+        "learning_rate": "0.015958237752949748",
+        "l2_leaf_reg": "2.403950683025824"
+      },
+      "val_pr_auc": 0.10314548515054493,
+      "folds": [
+        0.1154091443007192,
+        0.06478398304511473,
+        0.1292433281058009
+      ]
+    },
+    {
+      "name": "trial_2",
+      "params": {
+        "depth": "4",
+        "learning_rate": "0.13394334706750485",
+        "l2_leaf_reg": "6.41003510568888"
+      },
+      "val_pr_auc": 0.09122039517091263,
+      "folds": [
+        0.09887002082682127,
+        0.06310976580266678,
+        0.11168139888324988
+      ]
+    }
+  ],
+  "best_pr_auc": 0.11079910047499548,
+  "test_pr_auc": 0.15478713785903642,
+  "test_roc_auc": 0.6958386958386958,
+  "test_positive_rate": 0.033582089552238806,
+  "online_features": {
+    "prior_orders_last_7d": 1.0,
+    "avg_payment_value": 222.0688934326172,
+    "max_installments_hist": 12.0,
+    "credit_card_ratio": 0.6111111044883728
+  },
+  "online_score": 0.0027786212312786566
+}

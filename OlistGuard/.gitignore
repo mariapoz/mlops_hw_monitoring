@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.dvc/cache/
+.dvc/tmp/
+.dvc/config.local
+catboost_info/
+mlruns/
+mlartifacts/
+*.db
+dvc_pipeline/data/
+dvc_pipeline/source/*.parquet
+feature_store/data/
+results.json
+!example/results.json
